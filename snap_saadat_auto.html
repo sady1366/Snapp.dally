@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>پس‌انداز روزانه اسنپ</title>
+<meta name="theme-color" content="#57b8d6">
+<style>
+:root{
+  --blue:#57b8d6;
+  --dark:#09444a;
+  --light:#f0fbff;
+  --green:#2ecc71;
+  --orange:#e67e22;
+  --red:#e74c3c;
+  --green-dark:#27ae60;
+  --gold:#f1c40f;
+  --action-btn:#85c1e9; /* آبی کمرنگ ملایم */
+  --action-btn-hover:#5dade2;
+}
+body{
+  font-family:"Vazirmatn",sans-serif;
+  background:var(--light);
+  color:var(--dark);
+  margin:0;
+  padding:14px;
+  text-align:center;
+}
+.container{
+  max-width:700px;
+  margin:auto;
+  background:white;
+  border-radius:14px;
+  padding:20px;
+  box-shadow:0 4px 14px rgba(0,0,0,0.05);
+}
+h1{color:var(--blue);}
+input, select{
+  width:90%;
+  padding:10px;
+  border:1px solid #bfe4ef;
+  border-radius:10px;
+  font-size:15px;
+  margin-bottom:10px;
+}
+button{
+  padding:10px 14px;
+  background:var(--blue);
+  border:none;
+  border-radius:10px;
+  color:white;
+  font-weight:700;
+  cursor:pointer;
+}
+button:hover{background:#3ea8c6;}
+.entry{
+  display:flex;
+  justify-content:space-between;
+  background:#f7feff;
+  border:1px solid #d7f2f7;
+  border-radius:10px;
+  padding:8px 10px;
+  margin-top:6px;
+  align-items:center;
+}
+.entry span{font-size:14px;}
+.total{
+  margin-top:12px;
+  font-weight:bold;
+  color:var(--dark);
+}
+.actions button{
+  background:var(--action-btn);
+  color:white;
+  border:none;
+  border-radius:8px;
+  padding:6px 10px;
+  cursor:pointer;
+}
+.actions button:hover{background:var(--action-btn-hover);}
+.toast{
+  position:fixed;
+  bottom:20px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#09444a;
+  color:white;
+  padding:10px 20px;
+  border-radius:12px;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 0.3s;
+  z-index:999;
+}
+.toast.show{
+  opacity:1;
+  pointer-events:auto;
+}
+canvas{
+  margin-top:15px;
+  border-radius:10px;
+  background:#fff;
+}
+.progress-container{
+  background:#d7f2f7;
+  border-radius:10px;
+  height:20px;
+  width:100%;
+  margin-top:8px;
+}
+.progress-bar{
+  height:100%;
+  border-radius:10px;
+  width:0%;
+  background:var(--green);
+  transition: width 0.5s;
+  text-align:right;
+  color:white;
+  font-size:12px;
+  line-height:20px;
+  padding-right:6px;
+  box-sizing:border-box;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>پس‌انداز روزانه اسنپ</h1>
+  <p>درآمد کل رو بنویس، بزن محاسبه و ذخیره کن ✅</p>
+
+  <input id="date" type="date">
+  <input id="income" type="number" placeholder="درآمد کل (تومان)">
+  <input id="fuel" type="number" placeholder="هزینه بنزین (تومان)">
+  
+  <select id="goalInput">
+    <option value="5000000">۵ میلیون تومان</option>
+    <option value="6000000" selected>۶ میلیون تومان</option>
+    <option value="7000000">۷ میلیون تومان</option>
+    <option value="9000000">۹ میلیون تومان</option>
+    <option value="10000000">۱۰ میلیون تومان</option>
+    <option value="12000000">۱۲ میلیون تومان</option>
+    <option value="15000000">۱۵ میلیون تومان</option>
+  </select>
+  <button onclick="setGoal()">ثبت هدف ماهانه</button>
+
+  <div>
+    <button id="calcBtn">محاسبه و ذخیره</button>
+    <button id="csvBtn">خروجی CSV</button>
+  </div>
+
+  <p id="result" style="margin-top:10px;font-weight:bold;"></p>
+
+  <h3>روزهای ثبت‌شده</h3>
+  <div id="list"></div>
+  <div class="total">
+    جمع کل درآمد سعادت: <span id="sumS">۰ تومان</span><br>
+    جمع کل درآمد کارین: <span id="sumK">۰ تومان</span><br>
+    میانگین روزانه: <span id="avg">۰ تومان</span><br>
+    هدف ماهانه: <span id="goal">۰ تومان</span>
+    <div class="progress-container">
+      <div id="progress" class="progress-bar">۰%</div>
+    </div>
+    <div id="prediction" style="margin-top:10px;font-weight:bold;"></div>
+  </div>
+
+  <canvas id="chart" width="300" height="150"></canvas>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const KEY = 'snap_daily_auto';
+const incomeEl = document.getElementById('income');
+const fuelEl = document.getElementById('fuel');
+const dateEl = document.getElementById('date');
+const resEl = document.getElementById('result');
+const listEl = document.getElementById('list');
+const sumSEl = document.getElementById('sumS');
+const sumKEl = document.getElementById('sumK');
+const avgEl = document.getElementById('avg');
+const goalEl = document.getElementById('goal');
+const toastEl = document.getElementById('toast');
+const chartEl = document.getElementById('chart');
+const progressEl = document.getElementById('progress');
+const goalSelect = document.getElementById('goalInput');
+
+let chartInstance = null;
+let monthlyGoal = 6000000;
+
+function showToast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(()=>toastEl.classList.remove('show'),2000);
+}
+
+function toNum(v){return Number(String(v).replace(/,/g,''))||0;}
+function fmt(n){return n.toLocaleString('fa-IR') + ' تومان';}
+
+function calc(){
+  const inc = toNum(incomeEl.value);
+  const fuel = toNum(fuelEl.value);
+  if(!inc){showToast('درآمد وارد نشده 😅'); return;}
+  const remaining = inc - fuel;
+  const saadat = Math.round(remaining * 0.6);
+  const karin = remaining - saadat;
+  resEl.textContent = `کارین: ${fmt(karin)} | درآمد سعادت: ${fmt(saadat)}`;
+  return {inc,fuel,karin,saadat};
+}
+
+function getList(){
+  try{return JSON.parse(localStorage.getItem(KEY)||'[]');}catch{return [];}
+}
+function saveList(l){localStorage.setItem(KEY,JSON.stringify(l));}
+
+function saveDay(){
+  const d = dateEl.value || new Date().toLocaleDateString('fa-IR');
+  const r = calc();
+  if(!r) return;
+  const list = getList();
+  const existIndex = list.findIndex(x=>x.date===d);
+  if(existIndex>=0){
+    list[existIndex] = {...list[existIndex], ...r};
+  }else{
+    list.unshift({id:Date.now(),date:d,...r});
+  }
+  saveList(list);
+  load();
+  showToast('روز ذخیره شد ✅');
+}
+
+function del(id){
+  if(!confirm('حذف بشه؟')) return;
+  const list = getList().filter(x=>x.id!==id);
+  saveList(list);
+  load();
+}
+
+function load(){
+  const list = getList();
+  listEl.innerHTML='';
+  let totalS = 0, totalK = 0;
+  const labels = [];
+  const data = [];
+  if(!list.length){
+    listEl.innerHTML='<p style="color:#888">هنوز چیزی ثبت نشده.</p>';
+    sumSEl.textContent='۰ تومان';
+    sumKEl.textContent='۰ تومان';
+    avgEl.textContent='۰ تومان';
+    goalEl.textContent=fmt(monthlyGoal);
+    updateProgress(0);
+    updateChart([],[]);
+    document.getElementById('prediction').textContent='';
+    return;
+  }
+  for(const e of list){
+    totalS += e.saadat;
+    totalK += e.karin;
+
+    let color;
+    if(e.saadat < 200000) color = '#f39c12';
+    else if(e.saadat < 300000) color = '#2ecc71';
+    else if(e.saadat < 500000) color = '#27ae60';
+    else color = '#f1c40f';
+
+    const div = document.createElement('div');
+    div.className='entry';
+    div.innerHTML=`<span>${e.date}</span>
+    <span style="color:${color}">سعادت: ${fmt(e.saadat)} | کارین: ${fmt(e.karin)}</span>
+    <div class="actions">
+      <button onclick="editDay('${e.date}')">✏️</button>
+      <button onclick="del(${e.id})">❌</button>
+    </div>`;
+    listEl.appendChild(div);
+    labels.push(e.date);
+    data.push(e.saadat);
+  }
+  sumSEl.textContent = fmt(totalS);
+  sumKEl.textContent = fmt(totalK);
+  avgEl.textContent = fmt(Math.round(totalS / list.length));
+  goalEl.textContent = fmt(monthlyGoal);
+  updateProgress(totalS);
+  updatePrediction(totalS,list.length);
+  updateChart(labels,data);
+}
+
+function editDay(date){
+  const list = getList();
+  const item = list.find(x=>x.date===date);
+  if(!item) return;
+  incomeEl.value = item.inc;
+  fuelEl.value = item.fuel;
+  dateEl.value = item.date;
+  showToast('مقادیر برای ویرایش آماده شد ✏️');
+}
+
+// CSV export
+function downloadCSV(){
+  const list = getList();
+  if(!list.length){showToast('چیزی برای خروجی نیست 😅'); return;}
+  const header = ['تاریخ','درآمد کل','بنزین','سهم کارین','سهم سعادت'];
+  const rows = list.map(e=>[e.date,e.inc,e.fuel,e.karin,e.saadat]);
+  const csvContent = [header,...rows].map(r=>r.join(',')).join('\n');
+  const blob = new Blob([csvContent],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'snap_daily_advanced.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('CSV آماده شد ✅');
+}
+
+// نمودار درآمد روزانه
+function updateChart(labels,data){
+  if(chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(chartEl,{
+    type:'line',
+    data:{
+      labels:labels,
+      datasets:[{
+        label:'درآمد روزانه سعادت',
+        data:data,
+        borderColor:'#57b8d6',
+        backgroundColor:'rgba(87,184,214,0.2)',
+        fill:true,
+        tension:0.3
+      }]
+    },
+    options:{
+      responsive:true,
+      scales:{y:{beginAtZero:true}}
+    }
+  });
+}
+
+// نوار پیشرفت
+function updateProgress(totalS){
+  let percent = Math.min(Math.round((totalS / monthlyGoal)*100),100);
+  progressEl.style.width = percent + '%';
+  if(percent < 30) progressEl.style.background = 'var(--red)';
+  else if(percent < 70) progressEl.style.background = 'var(--orange)';
+  else progressEl.style.background = 'var(--green)';
+  progressEl.textContent = percent + '%';
+}
+
+// پیش‌بینی پایان ماه و پیام انگیزشی
+function updatePrediction(totalS,listLength){
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const daysInMonth = new Date(year, month+1,0).getDate();
+
+  const avgDay = totalS / listLength;
+  const remainingDays = daysInMonth - listLength;
+  const predicted = totalS + avgDay * remainingDays;
+  const percent = Math.round(predicted / monthlyGoal *100);
+
+  let msg='', emoji='';
+  if(percent<30){msg='هنوز راه طولانی داری!'; emoji='🚀';}
+  else if(percent<60){msg='مسیر خوبی داری، ادامه بده'; emoji='💪';}
+  else if(percent<80){msg='نزدیک شدی، انرژی بگیر'; emoji='🌟';}
+  else if(percent<100){msg='عالیه! آخر ماه به هدف می‌رسی'; emoji='🎯';}
+  else {msg='شگفت‌انگیز! هدف ماهانه رو رد کردی'; emoji='🏆';}
+
+  document.getElementById('prediction').textContent=
+    `پیش‌بینی پایان ماه: ${fmt(Math.round(predicted))} ${emoji} - ${msg}`;
+}
+
+// تغییر هدف ماهانه
+function setGoal(){
+  const val = toNum(goalSelect.value);
+  if(val > 0){
+    monthlyGoal = val;
+    goalEl.textContent = fmt(monthlyGoal);
+    updateProgress(getList().reduce((sum,e)=>sum+e.saadat,0));
+    updatePrediction(getList().reduce((sum,e)=>sum+e.saadat,0), getList().length);
+    showToast('هدف ماهانه تغییر کرد ✅');
+  }
+}
+
+document.getElementById('calcBtn').onclick=saveDay;
+document.getElementById('csvBtn').onclick=downloadCSV;
+
+window.onload=()=>{
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth()+1).padStart(2,'0');
+  const d = String(now.getDate()).padStart(2,'0');
+  dateEl.value = `${y}-${m}-${d}`;
+  load();
+};
+</script>
+</body>
+</html>
